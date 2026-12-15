@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Red Canyon Frontier — 3D Western Adventure</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Dead-Eye Sepia Vignette -->
+  <div id="deadeye-vignette"></div>
+
+  <!-- Crosshair Reticle -->
+  <div id="reticle" class="hidden">
+    <div class="reticle-dot"></div>
+    <div class="reticle-ring"></div>
+  </div>
+
+  <!-- Top-Right Status Banner (RDR2-style ledger badge) -->
+  <div id="top-hud">
+    <div class="ledger-card">
+      <div class="ledger-row">
+        <span class="ledger-label">TIME</span>
+        <span id="hud-time">08:30 AM</span>
+      </div>
+      <div class="ledger-row">
+        <span class="ledger-label">TARGETS</span>
+        <span id="hud-score">0</span>
+      </div>
+      <div class="ledger-row">
+        <span class="ledger-label">RELICS</span>
+        <span id="hud-relics">0 / 8</span>
+      </div>
+      <div class="ledger-row">
+        <span class="ledger-label">TOOL</span>
+        <span id="hud-tool">Repeater</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast-banner" class="hidden">
+    <div id="toast-title">FRONTIER DISCOVERY</div>
+    <div id="toast-sub">You found a Lost Gold Relic!</div>
+  </div>
+
+  <!-- Bottom-Left RDR2 Minimap & Circular Cores -->
+  <div id="bottom-left-hud">
+    <div id="minimap-wrapper">
+      <canvas id="minimap-canvas" width="170" height="170"></canvas>
+      <div class="minimap-compass-n">N</div>
+    </div>
+
+    <div id="cores-row">
+      <!-- Player Stamina Core -->
+      <div class="core-gauge" title="Stamina">
+        <svg viewBox="0 0 44 44">
+          <circle class="core-bg" cx="22" cy="22" r="18" />
+          <circle id="ring-stamina" class="core-ring" cx="22" cy="22" r="18" />
+        </svg>
+        <span class="core-icon">⚡</span>
+      </div>
+
+      <!-- Dead-Eye Core -->
+      <div class="core-gauge" title="Dead-Eye [F]">
+        <svg viewBox="0 0 44 44">
+          <circle class="core-bg" cx="22" cy="22" r="18" />
+          <circle id="ring-deadeye" class="core-ring deadeye" cx="22" cy="22" r="18" />
+        </svg>
+        <span class="core-icon">👁</span>
+      </div>
+
+      <!-- Horse Stamina Core (Visible when mounted) -->
+      <div id="horse-core-wrap" class="core-gauge hidden" title="Horse Stamina">
+        <svg viewBox="0 0 44 44">
+          <circle class="core-bg" cx="22" cy="22" r="18" />
+          <circle id="ring-horse" class="core-ring horse" cx="22" cy="22" r="18" />
+        </svg>
+        <span class="core-icon">🐎</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom-Right Context Action Prompts -->
+  <div id="prompts-hud">
+    <div id="context-prompt" class="prompt-pill hidden">
+      <span class="key-cap">E</span>
+      <span id="context-prompt-text">Mount Horse</span>
+    </div>
+    <div class="controls-legend">
+      <span><b>WASD</b> Move</span>
+      <span><b>Arrows / Drag</b> Look</span>
+      <span><b>Shift</b> Sprint / Gallop</span>
+      <span><b>Space</b> Jump</span>
+      <span><b>E</b> Mount / Interact</span>
+      <span><b>C / 2-Finger</b> Aim</span>
+      <span><b>Enter / Click</b> Fire / Lasso</span>
+      <span><b>F</b> Dead-Eye</span>
+      <span><b>1 / 2</b> Tool</span>
+      <span><b>G</b> Lantern</span>
+      <span><b>P</b> Controls</span>
+    </div>
+  </div>
+
+  <!-- Start / Pause Overlay -->
+  <div id="title-overlay">
+    <div class="title-panel">
+      <div class="title-eyebrow">MAGIC KEYBOARD &amp; TRACKPAD READY</div>
+      <h1>RED CANYON FRONTIER</h1>
+      <p>
+        Ride across sun-drenched red rock mesas, explore the timber town of Dusty Spur,
+        test your sharpshooting in Dead-Eye slow motion, wrangle runaway crates with your lasso,
+        and uncover 8 lost frontier relics.
+      </p>
+      <div class="keymap-grid">
+        <div><b>WASD</b> — Move / Steer</div>
+        <div><b>← ↑ ↓ → / Trackpad Drag</b> — Look</div>
+        <div><b>C</b> or <b>Two-Finger Click</b> — Toggle Aim</div>
+        <div><b>Enter / Return</b> or <b>Click</b> — Fire / Lasso</div>
+        <div><b>E</b> — Mount / Dismount Horse</div>
+        <div><b>F</b> — Dead-Eye Slow-Mo • <b>G</b> — Lantern</div>
+      </div>
+      <button id="start-btn">ENTER THE FRONTIER</button>
+      <div class="title-footer">Press <b>P</b> anytime to pause or view Magic Keyboard controls</div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
