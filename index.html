@@ -1,0 +1,3055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Red Canyon Frontier — 3D Western Adventure</title>
+  <style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body, html {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  background: #140e0a;
+  font-family: 'Georgia', 'Times New Roman', serif;
+  color: #f4ead5;
+}
+
+#game-container {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  touch-action: none;
+}
+
+/* Dead-Eye Amber/Sepia Vignette */
+#deadeye-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  background: radial-gradient(
+    circle at center,
+    rgba(255, 190, 90, 0.08) 45%,
+    rgba(185, 92, 18, 0.42) 85%,
+    rgba(90, 32, 6, 0.72) 100%
+  );
+  mix-blend-mode: multiply;
+}
+
+#deadeye-vignette.active {
+  opacity: 1;
+}
+
+/* Crosshair */
+#reticle {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 10;
+}
+
+#reticle.hidden {
+  display: none;
+}
+
+.reticle-dot {
+  width: 5px;
+  height: 5px;
+  background: #fff6e0;
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+}
+
+.reticle-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid rgba(255, 240, 210, 0.75);
+  border-radius: 50%;
+  transition: width 0.15s ease, height 0.15s ease, border-color 0.15s ease;
+}
+
+#reticle.deadeye .reticle-ring {
+  width: 18px;
+  height: 18px;
+  border-color: #ffae34;
+}
+
+/* Top-Right Ledger HUD */
+#top-hud {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.ledger-card {
+  background: linear-gradient(180deg, rgba(24, 17, 12, 0.86), rgba(16, 11, 8, 0.9));
+  border: 1px solid rgba(196, 154, 92, 0.45);
+  border-left: 3px solid #c84b31;
+  padding: 10px 16px;
+  min-width: 175px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+.ledger-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding: 3px 0;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.ledger-label {
+  color: #b79c76;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+/* Notification Banner */
+#toast-banner {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  background: rgba(20, 14, 10, 0.92);
+  border-top: 2px solid #c84b31;
+  border-bottom: 2px solid #c84b31;
+  padding: 10px 28px;
+  text-align: center;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.65);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+#toast-banner.hidden {
+  opacity: 0;
+  transform: translate(-50%, -12px);
+  pointer-events: none;
+}
+
+#toast-title {
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  color: #e6a145;
+  font-weight: bold;
+}
+
+#toast-sub {
+  font-size: 14px;
+  color: #f6eedc;
+  margin-top: 2px;
+}
+
+/* Bottom-Left Minimap & Cores */
+#bottom-left-hud {
+  position: fixed;
+  bottom: 20px;
+  left: 22px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+#minimap-wrapper {
+  position: relative;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  border: 3px solid rgba(40, 29, 20, 0.95);
+  box-shadow:
+    0 0 0 2px rgba(196, 154, 92, 0.55),
+    0 8px 24px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  background: #221912;
+}
+
+#minimap-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.minimap-compass-n {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: bold;
+  color: #e45735;
+  text-shadow: 0 1px 2px #000;
+}
+
+#cores-row {
+  display: flex;
+  gap: 10px;
+}
+
+.core-gauge {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  background: rgba(18, 13, 9, 0.88);
+  border-radius: 50%;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+}
+
+.core-gauge.hidden {
+  display: none;
+}
+
+.core-gauge svg {
+  width: 44px;
+  height: 44px;
+  transform: rotate(-90deg);
+}
+
+.core-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 3.5;
+}
+
+.core-ring {
+  fill: none;
+  stroke: #f3e9d2;
+  stroke-width: 3.5;
+  stroke-dasharray: 113.1;
+  stroke-dashoffset: 0;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.1s linear;
+}
+
+.core-ring.deadeye {
+  stroke: #e89b32;
+}
+
+.core-ring.horse {
+  stroke: #7bc47f;
+}
+
+.core-icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+
+/* Bottom-Right Prompts & Legend */
+#prompts-hud {
+  position: fixed;
+  bottom: 20px;
+  right: 22px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.prompt-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(18, 13, 9, 0.9);
+  border: 1px solid rgba(212, 168, 102, 0.6);
+  padding: 7px 14px;
+  font-size: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+}
+
+.prompt-pill.hidden {
+  display: none;
+}
+
+.key-cap {
+  background: #f4ead5;
+  color: #1c130d;
+  font-weight: bold;
+  font-size: 12px;
+  padding: 2px 7px;
+  border-radius: 3px;
+}
+
+.controls-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  max-width: 520px;
+  background: rgba(15, 11, 8, 0.76);
+  padding: 7px 12px;
+  border: 1px solid rgba(196, 154, 92, 0.25);
+  font-size: 11px;
+  color: #cbb694;
+}
+
+.controls-legend b {
+  color: #f6ead2;
+}
+
+/* Title / Pause Overlay */
+#title-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: radial-gradient(circle at center, rgba(25, 16, 10, 0.76), rgba(10, 6, 4, 0.94));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+#title-overlay.hidden {
+  display: none;
+}
+
+.title-panel {
+  max-width: 600px;
+  background: linear-gradient(180deg, #1f1610, #140e0a);
+  border: 2px solid #9f7948;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
+  padding: 32px 36px;
+  text-align: center;
+}
+
+.title-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  color: #d68c3a;
+  margin-bottom: 8px;
+}
+
+.title-panel h1 {
+  font-size: 34px;
+  letter-spacing: 0.1em;
+  color: #f6ebd4;
+  border-bottom: 2px solid #c84b31;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+.title-panel p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #d8c7ab;
+  margin-bottom: 18px;
+}
+
+.keymap-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 14px;
+  text-align: left;
+  background: rgba(12, 8, 5, 0.65);
+  border: 1px solid rgba(196, 154, 92, 0.3);
+  padding: 12px 16px;
+  margin-bottom: 22px;
+  font-size: 12px;
+  color: #d6c3a3;
+}
+
+.keymap-grid b {
+  color: #f6ebd4;
+}
+
+#title-overlay, #start-btn {
+  touch-action: manipulation;
+}
+
+#start-btn {
+  background: #b83b24;
+  color: #fdf5e6;
+  border: 1px solid #e69d5c;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 0.15em;
+  padding: 13px 32px;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+
+#start-btn:hover {
+  background: #d1472d;
+  transform: translateY(-1px);
+}
+
+.title-footer {
+  margin-top: 14px;
+  font-size: 11px;
+  color: #9b876a;
+}
+
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Dead-Eye Sepia Vignette -->
+  <div id="deadeye-vignette"></div>
+
+  <!-- Crosshair Reticle -->
+  <div id="reticle" class="hidden">
+    <div class="reticle-dot"></div>
+    <div class="reticle-ring"></div>
+  </div>
+
+  <!-- Top-Right Status Banner -->
+  <div id="top-hud">
+    <div class="ledger-card">
+      <div class="ledger-row">
+        <span class="ledger-label">TIME</span>
+        <span id="hud-time">08:30 AM</span>
+      </div>
+      <div class="ledger-row">
+        <span class="ledger-label">TARGETS</span>
+        <span id="hud-score">0</span>
+      </div>
+      <div class="ledger-row">
+        <span class="ledger-label">RELICS</span>
+        <span id="hud-relics">0 / 8</span>
+      </div>
+      <div class="ledger-row">
+        <span class="ledger-label">TOOL</span>
+        <span id="hud-tool">Repeater</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast-banner" class="hidden">
+    <div id="toast-title">FRONTIER DISCOVERY</div>
+    <div id="toast-sub">You found a Lost Gold Relic!</div>
+  </div>
+
+  <!-- Bottom-Left Minimap & Circular Cores -->
+  <div id="bottom-left-hud">
+    <div id="minimap-wrapper">
+      <canvas id="minimap-canvas" width="170" height="170"></canvas>
+      <div class="minimap-compass-n">N</div>
+    </div>
+
+    <div id="cores-row">
+      <div class="core-gauge" title="Stamina">
+        <svg viewBox="0 0 44 44">
+          <circle class="core-bg" cx="22" cy="22" r="18" />
+          <circle id="ring-stamina" class="core-ring" cx="22" cy="22" r="18" />
+        </svg>
+        <span class="core-icon">⚡</span>
+      </div>
+
+      <div class="core-gauge" title="Dead-Eye [F]">
+        <svg viewBox="0 0 44 44">
+          <circle class="core-bg" cx="22" cy="22" r="18" />
+          <circle id="ring-deadeye" class="core-ring deadeye" cx="22" cy="22" r="18" />
+        </svg>
+        <span class="core-icon">👁</span>
+      </div>
+
+      <div id="horse-core-wrap" class="core-gauge hidden" title="Horse Stamina">
+        <svg viewBox="0 0 44 44">
+          <circle class="core-bg" cx="22" cy="22" r="18" />
+          <circle id="ring-horse" class="core-ring horse" cx="22" cy="22" r="18" />
+        </svg>
+        <span class="core-icon">🐎</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom-Right Context Action Prompts -->
+  <div id="prompts-hud">
+    <div id="context-prompt" class="prompt-pill hidden">
+      <span class="key-cap">E</span>
+      <span id="context-prompt-text">Mount Horse</span>
+    </div>
+    <div class="controls-legend">
+      <span><b>WASD</b> Move</span>
+      <span><b>Arrows / Drag</b> Look</span>
+      <span><b>Shift</b> Sprint / Gallop</span>
+      <span><b>Space</b> Jump</span>
+      <span><b>E</b> Mount / Interact</span>
+      <span><b>C / 2-Finger</b> Aim</span>
+      <span><b>Enter / Click</b> Fire / Lasso</span>
+      <span><b>F</b> Dead-Eye</span>
+      <span><b>1 / 2</b> Tool</span>
+      <span><b>G</b> Lantern</span>
+      <span><b>P</b> Controls</span>
+    </div>
+  </div>
+
+  <!-- Start / Pause Overlay -->
+  <div id="title-overlay">
+    <div class="title-panel">
+      <div class="title-eyebrow">MAGIC KEYBOARD &amp; TRACKPAD READY</div>
+      <h1>RED CANYON FRONTIER</h1>
+      <p>
+        Ride across sun-drenched red rock mesas, explore the timber town of Dusty Spur,
+        test your sharpshooting in Dead-Eye slow motion, wrangle runaway crates with your lasso,
+        and uncover 8 lost frontier relics.
+      </p>
+      <div class="keymap-grid">
+        <div><b>WASD</b> — Move / Steer</div>
+        <div><b>← ↑ ↓ → / Trackpad Drag</b> — Look</div>
+        <div><b>C</b> or <b>Two-Finger Click</b> — Toggle Aim</div>
+        <div><b>Enter / Return</b> or <b>Click</b> — Fire / Lasso</div>
+        <div><b>E</b> — Mount / Dismount Horse</div>
+        <div><b>F</b> — Dead-Eye Slow-Mo • <b>G</b> — Lantern</div>
+      </div>
+      <button id="start-btn">LOADING 3D ENGINE...</button>
+      <div id="load-status" class="title-footer">Press <b>P</b> anytime to pause or view Magic Keyboard controls</div>
+    </div>
+  </div>
+
+  <script type="module">
+    const startBtn = document.getElementById('start-btn');
+    const loadStatus = document.getElementById('load-status');
+
+    // Multi-CDN loader so Safari on iPad/Mac always loads Three.js reliably
+    const cdnUrls = [
+      'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
+      'https://unpkg.com/three@0.160.0/build/three.module.js',
+      'https://esm.sh/three@0.160.0'
+    ];
+
+    let THREE = null;
+    for (const url of cdnUrls) {
+      try {
+        THREE = await import(url);
+        if (THREE && THREE.WebGLRenderer) break;
+      } catch (err) {
+        console.warn('CDN failed, trying next:', url, err);
+      }
+    }
+
+    if (!THREE) {
+      startBtn.textContent = '3D ENGINE BLOCKED';
+      loadStatus.innerHTML = 'Safari could not reach the 3D library CDN. Check your internet connection or content blockers and reload.';
+      throw new Error('Failed to load Three.js from all CDNs');
+    }
+
+    startBtn.textContent = 'ENTER THE FRONTIER';
+
+// === UTILS: MATH ===
+
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function damp(a, b, lambda, dt) {
+  return lerp(a, b, 1 - Math.exp(-lambda * dt));
+}
+
+// Deterministic pseudo-noise for terrain undulation
+function hash2D(x, z) {
+  const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
+  return s - Math.floor(s);
+}
+
+function valueNoise(x, z) {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+
+  const a = hash2D(ix, iz);
+  const b = hash2D(ix + 1, iz);
+  const c = hash2D(ix, iz + 1);
+  const d = hash2D(ix + 1, iz + 1);
+
+  return lerp(lerp(a, b, ux), lerp(c, d, ux), uz);
+}
+
+function fbm(x, z, octaves = 4) {
+  let value = 0;
+  let amp = 0.5;
+  let freq = 1;
+  for (let i = 0; i < octaves; i++) {
+    value += amp * (valueNoise(x * freq, z * freq) * 2 - 1);
+    freq *= 2.03;
+    amp *= 0.5;
+  }
+  return value;
+}
+
+// Returns [0..1] where 1 means directly on the dusty wagon trail
+function getTrailFactor(x, z) {
+  const mainRoadZ = Math.sin(x * 0.035) * 8;
+  const dMain = Math.abs(z - mainRoadZ);
+
+  const northTrailX = 26 + Math.sin(z * 0.04) * 10;
+  const dNorth = z < 4 ? Math.abs(x - northTrailX) : 999;
+
+  const dMin = Math.min(dMain, dNorth);
+  return 1 - smoothstep(2.2, 5.6, dMin);
+}
+
+// Shared ground elevation across terrain mesh, buildings, props, player & horse
+function getTerrainHeight(x, z) {
+  const distFromTown = Math.hypot(x, z);
+  const townFlatness = smoothstep(24, 46, distFromTown);
+
+  const hills = fbm(x * 0.014, z * 0.014, 4) * 7.5 + fbm(x * 0.045, z * 0.045, 2) * 1.3;
+
+  const ridgeDist = Math.hypot(x + 65, z + 72);
+  const ridgeBoost = (1 - smoothstep(14, 52, ridgeDist)) * 12.5;
+
+  const radial = Math.max(Math.abs(x), Math.abs(z));
+  const rimBoost = smoothstep(115, 165, radial) * 26.0;
+
+  const creekX = 68 + Math.sin(z * 0.04) * 12;
+  const creekDip = (1 - smoothstep(3, 14, Math.abs(x - creekX))) * -2.2;
+
+  return (hills + ridgeBoost + creekDip) * townFlatness + rimBoost;
+}
+
+// === UTILS: TEXTURES ===
+
+
+function makeCanvas(w, h) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  return canvas;
+}
+
+function createWoodTexture(baseHex = '#6d472b', grainHex = '#4a2e1a', planks = 6) {
+  const canvas = makeCanvas(256, 256);
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const plankH = 256 / planks;
+  for (let i = 0; i < planks; i++) {
+    const y = i * plankH;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
+    ctx.fillRect(0, y, 256, plankH);
+
+    ctx.strokeStyle = grainHex;
+    ctx.lineWidth = 1.2;
+    for (let g = 0; g < 14; g++) {
+      const gy = y + Math.random() * plankH;
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.bezierCurveTo(85, gy + (Math.random() - 0.5) * 4, 170, gy + (Math.random() - 0.5) * 4, 256, gy);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#241409';
+    ctx.fillRect(0, y, 256, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createRedRockTexture() {
+  const canvas = makeCanvas(256, 256);
+  const ctx = canvas.getContext('2d');
+
+  const bands = ['#9c472c', '#b45836', '#833722', '#c46c43', '#75301d', '#a64d30'];
+  let y = 0;
+  while (y < 256) {
+    const h = 12 + Math.random() * 28;
+    ctx.fillStyle = bands[Math.floor(Math.random() * bands.length)];
+    ctx.fillRect(0, y, 256, h);
+    y += h;
+  }
+
+  for (let i = 0; i < 1800; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,220,180,0.07)' : 'rgba(20,8,4,0.12)';
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSignTexture(title, subtitle = '') {
+  const canvas = makeCanvas(512, 160);
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#2b190e';
+  ctx.fillRect(0, 0, 512, 160);
+
+  ctx.strokeStyle = '#c89b54';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(10, 10, 492, 140);
+
+  ctx.fillStyle = '#f5e6c8';
+  ctx.font = 'bold 54px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, 256, subtitle ? 64 : 82);
+
+  if (subtitle) {
+    ctx.fillStyle = '#d49b4b';
+    ctx.font = 'bold 22px Georgia, serif';
+    ctx.fillText(subtitle, 256, 118);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createBullseyeTexture() {
+  const canvas = makeCanvas(256, 256);
+  const ctx = canvas.getContext('2d');
+  const cx = 128;
+  const cy = 128;
+
+  const rings = [
+    { r: 124, color: '#e8dcc4' },
+    { r: 96, color: '#241c18' },
+    { r: 68, color: '#e8dcc4' },
+    { r: 42, color: '#b93122' },
+    { r: 18, color: '#f2b838' }
+  ];
+
+  for (const ring of rings) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, ring.r, 0, Math.PI * 2);
+    ctx.fillStyle = ring.color;
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// === UTILS: AUDIO ===
+
+// Procedural Web Audio API sound effects (zero external audio files needed)
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+      }
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  playStep(isHorse = false, gallop = false) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = isHorse ? 'triangle' : 'sine';
+    const baseFreq = isHorse ? (gallop ? 125 : 105) : 82;
+    osc.frequency.setValueAtTime(baseFreq + Math.random() * 22, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.08);
+
+    gain.gain.setValueAtTime(isHorse ? 0.12 : 0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.095);
+  }
+
+  playPopShot(deadEye = false) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(deadEye ? 260 : 380, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
+
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+
+  playTargetHit() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(680, now);
+    osc.frequency.exponentialRampToValueAtTime(1180, now + 0.18);
+
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.23);
+  }
+
+  playLassoThrow() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(210, now);
+    osc.frequency.linearRampToValueAtTime(440, now + 0.16);
+    osc.frequency.linearRampToValueAtTime(180, now + 0.32);
+
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.35);
+  }
+
+  playDeadEyeToggle(active) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(active ? 140 : 90, now);
+    osc.frequency.exponentialRampToValueAtTime(active ? 68 : 165, now + 0.32);
+
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.36);
+  }
+
+  playRelicChime() {
+    if (!this.ctx || this.muted) return;
+    const notes = [330, 440, 554.37, 659.25];
+    notes.forEach((freq, idx) => {
+      const now = this.ctx.currentTime + idx * 0.08;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.46);
+    });
+  }
+}
+
+// === MODELS: COWBOY ===
+
+
+class CowboyModel {
+  constructor() {
+    this.root = new THREE.Group();
+
+    const matSkin = new THREE.MeshStandardMaterial({ color: 0xd99b72, roughness: 0.72 });
+    const matCoat = new THREE.MeshStandardMaterial({ color: 0x4b3324, roughness: 0.85 });
+    const matVest = new THREE.MeshStandardMaterial({ color: 0x26211e, roughness: 0.8 });
+    const matShirt = new THREE.MeshStandardMaterial({ color: 0xd9cbb5, roughness: 0.85 });
+    const matBandana = new THREE.MeshStandardMaterial({ color: 0xb83324, roughness: 0.78 });
+    const matPants = new THREE.MeshStandardMaterial({ color: 0x354354, roughness: 0.88 });
+    const matBoots = new THREE.MeshStandardMaterial({ color: 0x23150d, roughness: 0.55 });
+    const matHat = new THREE.MeshStandardMaterial({ color: 0x3b271a, roughness: 0.78 });
+    const matBrass = new THREE.MeshStandardMaterial({ color: 0xd9a843, roughness: 0.3, metalness: 0.75 });
+    const matWood = new THREE.MeshStandardMaterial({ color: 0x6b3e22, roughness: 0.65 });
+    const matSteel = new THREE.MeshStandardMaterial({ color: 0x444950, roughness: 0.35, metalness: 0.8 });
+
+    // Hips / Pelvis
+    this.hips = new THREE.Group();
+    this.hips.position.y = 0.98;
+    this.root.add(this.hips);
+
+    const pelvisMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.18, 0.22, 12), matPants);
+    pelvisMesh.scale.set(1.15, 1, 0.82);
+    pelvisMesh.castShadow = true;
+    this.hips.add(pelvisMesh);
+
+    // Belt & Brass Buckle
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.065, 14), matBoots);
+    belt.scale.set(1.16, 1, 0.84);
+    belt.position.y = 0.08;
+    this.hips.add(belt);
+
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.055, 0.03), matBrass);
+    buckle.position.set(0, 0.08, 0.155);
+    this.hips.add(buckle);
+
+    // Torso
+    this.torso = new THREE.Group();
+    this.torso.position.y = 0.11;
+    this.hips.add(this.torso);
+
+    const shirtBody = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.175, 0.52, 14), matShirt);
+    shirtBody.scale.set(1.18, 1, 0.78);
+    shirtBody.position.y = 0.26;
+    shirtBody.castShadow = true;
+    this.torso.add(shirtBody);
+
+    // Vest + Duster Coat Panels
+    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.216, 0.182, 0.46, 14, 1, false, 0.35, Math.PI * 1.78), matVest);
+    vest.scale.set(1.19, 1, 0.81);
+    vest.position.y = 0.26;
+    vest.rotation.y = Math.PI;
+    vest.castShadow = true;
+    this.torso.add(vest);
+
+    // Open Duster Coat Back & Shoulders
+    const coatBack = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.21, 0.54, 14, 1, false, -0.9, 1.8), matCoat);
+    coatBack.scale.set(1.22, 1, 0.85);
+    coatBack.position.y = 0.26;
+    coatBack.rotation.y = Math.PI;
+    coatBack.castShadow = true;
+    this.torso.add(coatBack);
+
+    // Duster Coat Tails
+    this.coatTail = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.27, 0.44, 14, 1, true, -1.1, 2.2), matCoat);
+    this.coatTail.scale.set(1.2, 1, 0.88);
+    this.coatTail.position.y = -0.18;
+    this.coatTail.rotation.y = Math.PI;
+    this.coatTail.material.side = THREE.DoubleSide;
+    this.coatTail.castShadow = true;
+    this.torso.add(this.coatTail);
+
+    // Red Bandana Neckerchief
+    const bandanaRing = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.032, 8, 16), matBandana);
+    bandanaRing.rotation.x = Math.PI * 0.46;
+    bandanaRing.position.set(0, 0.52, 0.02);
+    this.torso.add(bandanaRing);
+
+    const bandanaKnot = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.14, 6), matBandana);
+    bandanaKnot.rotation.x = Math.PI;
+    bandanaKnot.position.set(0, 0.45, 0.155);
+    this.torso.add(bandanaKnot);
+
+    // Head & Stetson Hat
+    this.head = new THREE.Group();
+    this.head.position.set(0, 0.56, 0.01);
+    this.torso.add(this.head);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.1, 10), matSkin);
+    neck.position.y = 0.02;
+    this.head.add(neck);
+
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 14), matSkin);
+    cranium.scale.set(0.92, 1.08, 0.98);
+    cranium.position.y = 0.15;
+    cranium.castShadow = true;
+    this.head.add(cranium);
+
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.055, 8), matSkin);
+    nose.rotation.x = Math.PI * 0.45;
+    nose.position.set(0, 0.145, 0.138);
+    this.head.add(nose);
+
+    const mustache = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.022, 0.025), matCoat);
+    mustache.position.set(0, 0.105, 0.128);
+    this.head.add(mustache);
+
+    // Cowboy Hat (Brim + Pinched Crown + Band)
+    const hatGroup = new THREE.Group();
+    hatGroup.position.set(0, 0.24, 0);
+    hatGroup.rotation.x = -0.06;
+    this.head.add(hatGroup);
+
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.31, 0.018, 22), matHat);
+    brim.scale.set(0.95, 1, 1.12);
+    brim.castShadow = true;
+    hatGroup.add(brim);
+
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.138, 0.13, 16), matHat);
+    crown.scale.set(0.92, 1, 1.08);
+    crown.position.y = 0.065;
+    crown.castShadow = true;
+    hatGroup.add(crown);
+
+    const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.141, 0.141, 0.022, 16), matBrass);
+    hatBand.scale.set(0.92, 1, 1.08);
+    hatBand.position.y = 0.018;
+    hatGroup.add(hatBand);
+
+    // Arms
+    this.leftArm = this.createArm(matCoat, matSkin, -1);
+    this.leftArm.position.set(-0.26, 0.47, 0);
+    this.torso.add(this.leftArm);
+
+    this.rightArm = this.createArm(matCoat, matSkin, 1);
+    this.rightArm.position.set(0.26, 0.47, 0);
+    this.torso.add(this.rightArm);
+
+    // Target Repeater Rifle (attached to right hand when aiming/equipped)
+    this.rifle = this.createRepeaterRifle(matWood, matSteel, matBrass);
+    this.rifle.position.set(-0.02, -0.46, 0.16);
+    this.rightArm.add(this.rifle);
+
+    // Coiled Lasso on Hip
+    this.hipLasso = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.016, 8, 18), matShirt);
+    this.hipLasso.rotation.y = Math.PI * 0.5;
+    this.hipLasso.position.set(-0.22, 0.02, 0.02);
+    this.hips.add(this.hipLasso);
+
+    // Legs
+    this.leftLeg = this.createLeg(matPants, matBoots, matBrass);
+    this.leftLeg.position.set(-0.11, -0.06, 0);
+    this.hips.add(this.leftLeg);
+
+    this.rightLeg = this.createLeg(matPants, matBoots, matBrass);
+    this.rightLeg.position.set(0.11, -0.06, 0);
+    this.hips.add(this.rightLeg);
+
+    // Lantern held in left hand when toggled
+    this.lanternGroup = new THREE.Group();
+    this.lanternGroup.position.set(0, -0.54, 0.08);
+    this.lanternGroup.visible = false;
+    const lanternGlass = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.065, 0.14, 10),
+      new THREE.MeshStandardMaterial({
+        color: 0xffd27d,
+        emissive: 0xff9a2e,
+        emissiveIntensity: 2.2,
+        roughness: 0.2
+      })
+    );
+    const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.06, 10), matSteel);
+    lanternCap.position.y = 0.09;
+    this.lanternLight = new THREE.PointLight(0xffaa44, 0, 18, 1.5);
+    this.lanternGroup.add(lanternGlass, lanternCap, this.lanternLight);
+    this.leftArm.add(this.lanternGroup);
+  }
+
+  createArm(matSleeve, matSkin, side) {
+    const group = new THREE.Group();
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), matSleeve);
+    shoulder.castShadow = true;
+    group.add(shoulder);
+
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.44, 10), matSleeve);
+    upper.position.set(side * 0.02, -0.22, 0);
+    upper.castShadow = true;
+    group.add(upper);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), matSkin);
+    hand.position.set(side * 0.02, -0.46, 0.02);
+    group.add(hand);
+
+    return group;
+  }
+
+  createLeg(matPants, matBoots, matBrass) {
+    const group = new THREE.Group();
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.068, 0.56, 12), matPants);
+    thigh.position.y = -0.28;
+    thigh.castShadow = true;
+    group.add(thigh);
+
+    const bootShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.066, 0.34, 12), matBoots);
+    bootShaft.position.y = -0.68;
+    bootShaft.castShadow = true;
+    group.add(bootShaft);
+
+    const bootFoot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.23), matBoots);
+    bootFoot.position.set(0, -0.86, 0.05);
+    bootFoot.castShadow = true;
+    group.add(bootFoot);
+
+    const spur = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 8), matBrass);
+    spur.rotation.z = Math.PI * 0.5;
+    spur.position.set(0, -0.84, -0.08);
+    group.add(spur);
+
+    return group;
+  }
+
+  createRepeaterRifle(matWood, matSteel, matBrass) {
+    const rifle = new THREE.Group();
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.09, 0.34), matWood);
+    stock.position.set(0, -0.02, -0.14);
+    stock.rotation.x = 0.12;
+    rifle.add(stock);
+
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.16), matBrass);
+    receiver.position.set(0, 0.01, 0.07);
+    rifle.add(receiver);
+
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.56, 10), matSteel);
+    barrel.rotation.x = Math.PI * 0.5;
+    barrel.position.set(0, 0.025, 0.42);
+    rifle.add(barrel);
+
+    return rifle;
+  }
+
+  setLantern(enabled) {
+    this.lanternGroup.visible = enabled;
+    this.lanternLight.intensity = enabled ? 2.6 : 0;
+  }
+
+  setTool(tool) {
+    this.rifle.visible = tool === 'repeater';
+    this.hipLasso.visible = tool === 'repeater';
+  }
+
+  updateAnimation(dt, time, state) {
+    if (state.mounted) {
+      this.hips.position.y = 0.72;
+      this.leftLeg.rotation.set(-0.55, 0, -0.48);
+      this.rightLeg.rotation.set(-0.55, 0, 0.48);
+      this.coatTail.rotation.x = 0.42;
+      this.torso.rotation.x = state.speed > 6 ? 0.18 : 0.06;
+    } else {
+      const stride = Math.min(1, state.speed / 7.5);
+      const freq = state.speed > 5.5 ? 11.5 : 7.5;
+      const swing = Math.sin(time * freq) * 0.68 * stride;
+
+      this.hips.position.y = 0.98 + Math.abs(Math.cos(time * freq)) * 0.045 * stride;
+      this.leftLeg.rotation.set(swing, 0, 0);
+      this.rightLeg.rotation.set(-swing, 0, 0);
+      this.coatTail.rotation.x = 0.08 + stride * 0.25;
+      this.torso.rotation.x = stride * 0.12;
+    }
+
+    if (state.aiming) {
+      this.rightArm.rotation.set(-1.35, -0.15, 0);
+      this.leftArm.rotation.set(-1.25, 0.35, 0);
+      this.rifle.rotation.set(Math.PI * 0.42, 0, 0);
+    } else {
+      const armSwing = state.mounted ? 0.12 : Math.sin(time * 7.5) * 0.42 * Math.min(1, state.speed / 7.5);
+      this.rightArm.rotation.set(-armSwing, 0, 0.08);
+      this.rifle.rotation.set(0.25, 0, 0);
+
+      if (state.hasLantern) {
+        this.leftArm.rotation.set(-0.85, 0, -0.1);
+      } else {
+        this.leftArm.rotation.set(armSwing, 0, -0.08);
+      }
+    }
+  }
+}
+
+// === MODELS: HORSE ===
+
+
+class HorseModel {
+  constructor(coatColor = 0x7b3f22, maneColor = 0x1e130c) {
+    this.root = new THREE.Group();
+
+    const matCoat = new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.72 });
+    const matMane = new THREE.MeshStandardMaterial({ color: maneColor, roughness: 0.9 });
+    const matBlaze = new THREE.MeshStandardMaterial({ color: 0xf2e8d5, roughness: 0.75 });
+    const matHoof = new THREE.MeshStandardMaterial({ color: 0x1a1412, roughness: 0.5 });
+    const matSaddle = new THREE.MeshStandardMaterial({ color: 0x472613, roughness: 0.62 });
+    const matBlanket = new THREE.MeshStandardMaterial({ color: 0xa83624, roughness: 0.88 });
+    const matBrass = new THREE.MeshStandardMaterial({ color: 0xd9a843, roughness: 0.3, metalness: 0.75 });
+
+    this.bodyGroup = new THREE.Group();
+    this.bodyGroup.position.y = 1.18;
+    this.root.add(this.bodyGroup);
+
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 1.24, 16), matCoat);
+    barrel.rotation.x = Math.PI * 0.5;
+    barrel.scale.set(0.88, 1, 1.06);
+    barrel.castShadow = true;
+    this.bodyGroup.add(barrel);
+
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 14), matCoat);
+    chest.position.set(0, -0.02, 0.56);
+    chest.scale.set(0.86, 1.02, 1.05);
+    chest.castShadow = true;
+    this.bodyGroup.add(chest);
+
+    const rump = new THREE.Mesh(new THREE.SphereGeometry(0.37, 16, 14), matCoat);
+    rump.position.set(0, 0.02, -0.58);
+    rump.scale.set(0.88, 1.04, 1.06);
+    rump.castShadow = true;
+    this.bodyGroup.add(rump);
+
+    const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.05, 0.62), matBlanket);
+    blanket.position.set(0, 0.34, 0.02);
+    this.bodyGroup.add(blanket);
+
+    const saddleSeat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.52), matSaddle);
+    saddleSeat.position.set(0, 0.39, 0.02);
+    saddleSeat.castShadow = true;
+    this.bodyGroup.add(saddleSeat);
+
+    const cantle = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.08), matSaddle);
+    cantle.position.set(0, 0.48, -0.2);
+    cantle.rotation.x = -0.25;
+    this.bodyGroup.add(cantle);
+
+    const pommel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.16, 10), matSaddle);
+    pommel.position.set(0, 0.51, 0.23);
+    this.bodyGroup.add(pommel);
+
+    const hornCap = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.03, 10), matBrass);
+    hornCap.position.set(0, 0.59, 0.23);
+    this.bodyGroup.add(hornCap);
+
+    for (const side of [-1, 1]) {
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.26), matSaddle);
+      bag.position.set(side * 0.34, 0.22, -0.26);
+      this.bodyGroup.add(bag);
+    }
+
+    this.riderAnchor = new THREE.Object3D();
+    this.riderAnchor.position.set(0, 0.44, 0.0);
+    this.bodyGroup.add(this.riderAnchor);
+
+    this.neckGroup = new THREE.Group();
+    this.neckGroup.position.set(0, 0.18, 0.68);
+    this.neckGroup.rotation.x = -0.52;
+    this.bodyGroup.add(this.neckGroup);
+
+    const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.26, 0.72, 14), matCoat);
+    neckMesh.position.y = 0.32;
+    neckMesh.castShadow = true;
+    this.neckGroup.add(neckMesh);
+
+    const maneMesh = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.68, 0.14), matMane);
+    maneMesh.position.set(0, 0.34, -0.18);
+    this.neckGroup.add(maneMesh);
+
+    this.headGroup = new THREE.Group();
+    this.headGroup.position.set(0, 0.66, 0.04);
+    this.headGroup.rotation.x = 0.85;
+    this.neckGroup.add(this.headGroup);
+
+    const skull = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.32), matCoat);
+    skull.castShadow = true;
+    this.headGroup.add(skull);
+
+    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.17, 0.28), matCoat);
+    muzzle.position.set(0, -0.03, 0.25);
+    this.headGroup.add(muzzle);
+
+    const whiteBlaze = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.38), matBlaze);
+    whiteBlaze.position.set(0, 0.115, 0.14);
+    this.headGroup.add(whiteBlaze);
+
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.13, 6), matCoat);
+      ear.position.set(side * 0.075, 0.16, -0.08);
+      ear.rotation.z = -side * 0.15;
+      this.headGroup.add(ear);
+    }
+
+    this.tailGroup = new THREE.Group();
+    this.tailGroup.position.set(0, 0.16, -0.9);
+    this.bodyGroup.add(this.tailGroup);
+
+    const tailMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.85, 10), matMane);
+    tailMesh.position.set(0, -0.38, -0.08);
+    tailMesh.rotation.x = 0.22;
+    tailMesh.castShadow = true;
+    this.tailGroup.add(tailMesh);
+
+    this.legs = {
+      fl: this.createLeg(matCoat, matHoof, -0.2, 0.56),
+      fr: this.createLeg(matCoat, matHoof, 0.2, 0.56),
+      bl: this.createLeg(matCoat, matHoof, -0.21, -0.58),
+      br: this.createLeg(matCoat, matHoof, 0.21, -0.58)
+    };
+  }
+
+  createLeg(matCoat, matHoof, x, z) {
+    const hip = new THREE.Group();
+    hip.position.set(x, -0.1, z);
+    this.bodyGroup.add(hip);
+
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.075, 0.56, 10), matCoat);
+    upper.position.y = -0.28;
+    upper.castShadow = true;
+    hip.add(upper);
+
+    const knee = new THREE.Group();
+    knee.position.set(0, -0.55, 0);
+    hip.add(knee);
+
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.055, 0.5, 10), matCoat);
+    lower.position.y = -0.24;
+    lower.castShadow = true;
+    knee.add(lower);
+
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.1, 10), matHoof);
+    hoof.position.y = -0.5;
+    knee.add(hoof);
+
+    return { hip, knee };
+  }
+
+  updateAnimation(dt, time, speed) {
+    if (speed < 0.2) {
+      this.bodyGroup.position.y = 1.18 + Math.sin(time * 2.1) * 0.015;
+      this.neckGroup.rotation.x = -0.52 + Math.sin(time * 1.4) * 0.05;
+      this.tailGroup.rotation.z = Math.sin(time * 2.4) * 0.14;
+      this.tailGroup.rotation.x = 0.05;
+
+      for (const key of Object.keys(this.legs)) {
+        this.legs[key].hip.rotation.x = 0;
+        this.legs[key].knee.rotation.x = 0;
+      }
+      return;
+    }
+
+    const isGallop = speed > 10.5;
+    const freq = isGallop ? 13.5 : 8.5;
+    const amp = isGallop ? 0.78 : 0.52;
+
+    this.bodyGroup.position.y = 1.18 + Math.abs(Math.sin(time * freq)) * (isGallop ? 0.12 : 0.05);
+    this.bodyGroup.rotation.x = Math.cos(time * freq) * (isGallop ? 0.07 : 0.02);
+    this.neckGroup.rotation.x = -0.52 - Math.cos(time * freq) * 0.09;
+    this.tailGroup.rotation.x = isGallop ? 0.55 : 0.25;
+    this.tailGroup.rotation.z = Math.sin(time * freq * 0.5) * 0.18;
+
+    const phases = isGallop
+      ? { fl: 0, fr: 0.45, bl: Math.PI + 0.2, br: Math.PI + 0.65 }
+      : { fl: 0, fr: Math.PI, bl: Math.PI * 0.5, br: Math.PI * 1.5 };
+
+    for (const [k, ph] of Object.entries(phases)) {
+      const s = Math.sin(time * freq + ph);
+      const c = Math.cos(time * freq + ph);
+      this.legs[k].hip.rotation.x = s * amp;
+      this.legs[k].knee.rotation.x = Math.max(0, -c) * amp * 1.15;
+    }
+  }
+}
+
+// === MODELS: FRONTIER TOWN ===
+
+
+class FrontierTown {
+  constructor() {
+    this.group = new THREE.Group();
+    this.colliders = [];
+    this.windowMeshes = [];
+    this.windmillBlades = null;
+
+    const plankTex = createWoodTexture('#784c2c', '#4a2b14', 7);
+    plankTex.repeat.set(2, 2);
+    const darkWoodTex = createWoodTexture('#4c301c', '#2c190c', 5);
+
+    this.matWall = new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.86 });
+    this.matTrim = new THREE.MeshStandardMaterial({ map: darkWoodTex, roughness: 0.8 });
+    this.matRoof = new THREE.MeshStandardMaterial({ color: 0x3b2a22, roughness: 0.9 });
+    this.matWindow = new THREE.MeshStandardMaterial({
+      color: 0x3a322c,
+      emissive: 0xffa63b,
+      emissiveIntensity: 0.15,
+      roughness: 0.35
+    });
+
+    this.buildSaloon(-16, -15, 0);
+    this.buildTradingPost(16, -14, 0);
+    this.buildStableBarn(-18, 16, Math.PI);
+    this.buildWaterTower(22, 13);
+    this.buildWindmill(-28, -2);
+    this.buildHitchingPosts();
+  }
+
+  addCollider(x, z, width, depth) {
+    this.colliders.push({ x, z, hw: width * 0.5, hd: depth * 0.5 });
+  }
+
+  buildSaloon(x, z, rotY) {
+    const y = getTerrainHeight(x, z);
+    const saloon = new THREE.Group();
+    saloon.position.set(x, y, z);
+    saloon.rotation.y = rotY;
+    this.group.add(saloon);
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(11, 6.4, 9), this.matWall);
+    body.position.y = 3.2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    saloon.add(body);
+
+    const facade = new THREE.Mesh(new THREE.BoxGeometry(11.4, 8.2, 0.45), this.matWall);
+    facade.position.set(0, 4.1, 4.55);
+    facade.castShadow = true;
+    saloon.add(facade);
+
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.45, 0.7), this.matTrim);
+    cornice.position.set(0, 8.2, 4.6);
+    saloon.add(cornice);
+
+    const signTex = createSignTexture('DUSTY SPUR SALOON', 'SARSAPARILLA & STEAK');
+    const signMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(6.8, 1.65, 0.25),
+      new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.6 })
+    );
+    signMesh.position.set(0, 5.4, 4.82);
+    saloon.add(signMesh);
+
+    const porch = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.35, 3.0), this.matTrim);
+    porch.position.set(0, 0.175, 5.8);
+    porch.receiveShadow = true;
+    saloon.add(porch);
+
+    const balcony = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.28, 3.0), this.matTrim);
+    balcony.position.set(0, 3.5, 5.8);
+    balcony.castShadow = true;
+    saloon.add(balcony);
+
+    for (const px of [-5.2, -2.0, 2.0, 5.2]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 3.4, 8), this.matTrim);
+      post.position.set(px, 1.8, 7.0);
+      post.castShadow = true;
+      saloon.add(post);
+    }
+
+    for (const side of [-1, 1]) {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.35, 0.08), this.matTrim);
+      door.position.set(side * 0.48, 1.45, 4.78);
+      door.rotation.y = side * 0.25;
+      saloon.add(door);
+    }
+
+    for (const wx of [-3.4, 3.4]) {
+      for (const wy of [1.8, 4.8]) {
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.5), this.matWindow);
+        win.position.set(wx, wy, 4.79);
+        saloon.add(win);
+        this.windowMeshes.push(win);
+      }
+    }
+
+    this.addCollider(x, z, 11.4, 9.5);
+  }
+
+  buildTradingPost(x, z, rotY) {
+    const y = getTerrainHeight(x, z);
+    const post = new THREE.Group();
+    post.position.set(x, y, z);
+    post.rotation.y = rotY;
+    this.group.add(post);
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(9.5, 4.6, 7.6), this.matWall);
+    body.position.y = 2.3;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    post.add(body);
+
+    const facade = new THREE.Mesh(new THREE.BoxGeometry(9.8, 6.0, 0.4), this.matWall);
+    facade.position.set(0, 3.0, 3.85);
+    facade.castShadow = true;
+    post.add(facade);
+
+    const signTex = createSignTexture('TRADING POST', 'GENERAL OUTFITTER');
+    const sign = new THREE.Mesh(
+      new THREE.BoxGeometry(5.8, 1.4, 0.22),
+      new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.65 })
+    );
+    sign.position.set(0, 4.7, 4.1);
+    post.add(sign);
+
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.2, 2.6), this.matRoof);
+    awning.position.set(0, 3.2, 5.0);
+    awning.rotation.x = 0.14;
+    awning.castShadow = true;
+    post.add(awning);
+
+    for (const wx of [-2.8, 2.8]) {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.3), this.matWindow);
+      win.position.set(wx, 1.8, 4.07);
+      post.add(win);
+      this.windowMeshes.push(win);
+    }
+
+    this.addCollider(x, z, 9.8, 8.0);
+  }
+
+  buildStableBarn(x, z, rotY) {
+    const y = getTerrainHeight(x, z);
+    const barn = new THREE.Group();
+    barn.position.set(x, y, z);
+    barn.rotation.y = rotY;
+    this.group.add(barn);
+
+    const redMat = new THREE.MeshStandardMaterial({ color: 0x7a2b1e, roughness: 0.85 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(10.0, 5.2, 8.2), redMat);
+    body.position.y = 2.6;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    barn.add(body);
+
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 6.2, 3.2, 4), this.matRoof);
+    roof.position.y = 6.7;
+    roof.rotation.y = Math.PI * 0.25;
+    roof.scale.set(1.2, 1, 1.0);
+    roof.castShadow = true;
+    barn.add(roof);
+
+    this.addCollider(x, z, 10.2, 8.4);
+  }
+
+  buildWaterTower(x, z) {
+    const y = getTerrainHeight(x, z);
+    const tower = new THREE.Group();
+    tower.position.set(x, y, z);
+    this.group.add(tower);
+
+    for (const lx of [-1.4, 1.4]) {
+      for (const lz of [-1.4, 1.4]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 6.5, 8), this.matTrim);
+        leg.position.set(lx, 3.25, lz);
+        leg.castShadow = true;
+        tower.add(leg);
+      }
+    }
+
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 3.2, 16), this.matWall);
+    tank.position.y = 7.8;
+    tank.castShadow = true;
+    tower.add(tank);
+
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.45, 1.4, 16), this.matRoof);
+    cone.position.y = 10.1;
+    tower.add(cone);
+
+    this.addCollider(x, z, 3.4, 3.4);
+  }
+
+  buildWindmill(x, z) {
+    const y = getTerrainHeight(x, z);
+    const mill = new THREE.Group();
+    mill.position.set(x, y, z);
+    this.group.add(mill);
+
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.75, 11.5, 6), this.matTrim);
+    mast.position.y = 5.75;
+    mast.castShadow = true;
+    mill.add(mast);
+
+    this.windmillBlades = new THREE.Group();
+    this.windmillBlades.position.set(0, 11.2, 0.45);
+    mill.add(this.windmillBlades);
+
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xb9b2a4, metalness: 0.5, roughness: 0.45 });
+    for (let i = 0; i < 10; i++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.85, 0.04), bladeMat);
+      const angle = (i / 10) * Math.PI * 2;
+      blade.position.set(Math.cos(angle) * 1.1, Math.sin(angle) * 1.1, 0);
+      blade.rotation.z = angle + Math.PI * 0.5;
+      this.windmillBlades.add(blade);
+    }
+  }
+
+  buildHitchingPosts() {
+    const spots = [
+      [-10.5, -6.5],
+      [10.5, -6.5]
+    ];
+    for (const [x, z] of spots) {
+      const y = getTerrainHeight(x, z);
+      const rail = new THREE.Group();
+      rail.position.set(x, y, z);
+      for (const px of [-1.4, 1.4]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 1.15, 8), this.matTrim);
+        post.position.set(px, 0.57, 0);
+        post.castShadow = true;
+        rail.add(post);
+      }
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 3.1, 8), this.matTrim);
+      bar.rotation.z = Math.PI * 0.5;
+      bar.position.y = 1.02;
+      rail.add(bar);
+      this.group.add(rail);
+    }
+  }
+
+  update(dt, nightFactor) {
+    if (this.windmillBlades) {
+      this.windmillBlades.rotation.z += dt * 0.85;
+    }
+    this.matWindow.emissiveIntensity = 0.1 + nightFactor * 1.45;
+  }
+}
+
+// === MODELS: NATURE ===
+
+
+class NatureWorld {
+  constructor() {
+    this.group = new THREE.Group();
+    this.tumbleweeds = [];
+    this.campfirePos = new THREE.Vector3(6, getTerrainHeight(6, 28), 28);
+    this.campfireLight = null;
+    this.flameMeshes = [];
+
+    this.buildRedRockMesas();
+    this.buildCactiAndPines();
+    this.buildCampfire();
+    this.buildTumbleweeds();
+  }
+
+  buildRedRockMesas() {
+    const rockTex = createRedRockTexture();
+    rockTex.repeat.set(3, 2);
+    const mesaMat = new THREE.MeshStandardMaterial({ map: rockTex, roughness: 0.92 });
+
+    const mesas = [
+      { x: -72, z: -76, rTop: 14, rBot: 26, h: 24 },
+      { x: 78, z: -68, rTop: 16, rBot: 28, h: 28 },
+      { x: -85, z: 54, rTop: 15, rBot: 25, h: 22 },
+      { x: 86, z: 68, rTop: 18, rBot: 30, h: 26 },
+      { x: 0, z: -96, rTop: 22, rBot: 36, h: 30 }
+    ];
+
+    for (const m of mesas) {
+      const y = getTerrainHeight(m.x, m.z);
+      const geo = new THREE.CylinderGeometry(m.rTop, m.rBot, m.h, 11);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const jag = 0.86 + 0.24 * Math.sin(vx * 0.4 + vz * 0.35 + vy * 0.2);
+        pos.setX(i, vx * jag);
+        pos.setZ(i, vz * jag);
+      }
+      geo.computeVertexNormals();
+
+      const mesh = new THREE.Mesh(geo, mesaMat);
+      mesh.position.set(m.x, y + m.h * 0.42, m.z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+    }
+  }
+
+  buildCactiAndPines() {
+    const cactusMat = new THREE.MeshStandardMaterial({ color: 0x3b6e35, roughness: 0.78 });
+    const pineNeedleMat = new THREE.MeshStandardMaterial({ color: 0x284726, roughness: 0.85 });
+    const barkMat = new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.9 });
+
+    for (let i = 0; i < 42; i++) {
+      const angle = i * 2.39996;
+      const dist = 34 + (i * 2.4) % 92;
+      const x = Math.cos(angle) * dist;
+      const z = Math.sin(angle) * dist;
+      if (Math.abs(x) < 28 && Math.abs(z) < 28) continue;
+
+      const y = getTerrainHeight(x, z);
+      const cactus = this.createSaguaro(cactusMat);
+      const scale = 0.75 + (i % 5) * 0.16;
+      cactus.scale.setScalar(scale);
+      cactus.position.set(x, y, z);
+      cactus.rotation.y = i * 1.1;
+      this.group.add(cactus);
+    }
+
+    for (let i = 0; i < 28; i++) {
+      const x = -80 + (i * 19) % 160;
+      const z = -95 + ((i * 29) % 75);
+      if (Math.abs(x) < 30 && Math.abs(z) < 30) continue;
+
+      const y = getTerrainHeight(x, z);
+      const pine = this.createPine(barkMat, pineNeedleMat);
+      pine.scale.setScalar(0.85 + (i % 4) * 0.22);
+      pine.position.set(x, y, z);
+      this.group.add(pine);
+    }
+  }
+
+  createSaguaro(mat) {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 3.4, 9), mat);
+    trunk.position.y = 1.7;
+    trunk.castShadow = true;
+    g.add(trunk);
+
+    const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 1.35, 8), mat);
+    arm1.position.set(0.45, 2.15, 0);
+    arm1.castShadow = true;
+    g.add(arm1);
+
+    const joint1 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.26, 0.26), mat);
+    joint1.position.set(0.26, 1.55, 0);
+    g.add(joint1);
+
+    const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 1.1, 8), mat);
+    arm2.position.set(-0.42, 2.45, 0);
+    arm2.castShadow = true;
+    g.add(arm2);
+
+    const joint2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.24, 0.24), mat);
+    joint2.position.set(-0.24, 1.95, 0);
+    g.add(joint2);
+
+    return g;
+  }
+
+  createPine(barkMat, needleMat) {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 3.4, 8), barkMat);
+    trunk.position.y = 1.7;
+    trunk.castShadow = true;
+    g.add(trunk);
+
+    for (let layer = 0; layer < 3; layer++) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(2.1 - layer * 0.45, 2.6, 8), needleMat);
+      cone.position.y = 3.2 + layer * 1.45;
+      cone.castShadow = true;
+      g.add(cone);
+    }
+    return g;
+  }
+
+  buildCampfire() {
+    const camp = new THREE.Group();
+    camp.position.copy(this.campfirePos);
+    this.group.add(camp);
+
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x5c534c, roughness: 0.9 });
+    const logMat = new THREE.MeshStandardMaterial({ color: 0x3b2212, roughness: 0.92 });
+
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), stoneMat);
+      stone.position.set(Math.cos(a) * 0.95, 0.12, Math.sin(a) * 0.95);
+      camp.add(stone);
+    }
+
+    for (let i = 0; i < 4; i++) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.25, 7), logMat);
+      log.position.y = 0.22;
+      log.rotation.z = Math.PI * 0.36;
+      log.rotation.y = (i / 4) * Math.PI * 2;
+      camp.add(log);
+    }
+
+    const bench = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 2.4, 10), logMat);
+    bench.rotation.z = Math.PI * 0.5;
+    bench.position.set(0, 0.24, 2.3);
+    bench.castShadow = true;
+    camp.add(bench);
+
+    const flameColors = [0xff5a1f, 0xff9f24, 0xffe066];
+    for (let i = 0; i < 3; i++) {
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.32 - i * 0.07, 0.95 - i * 0.18, 7),
+        new THREE.MeshBasicMaterial({ color: flameColors[i] })
+      );
+      flame.position.y = 0.45 + i * 0.08;
+      camp.add(flame);
+      this.flameMeshes.push(flame);
+    }
+
+    this.campfireLight = new THREE.PointLight(0xff7b29, 3.2, 22, 1.5);
+    this.campfireLight.position.set(0, 1.1, 0);
+    camp.add(this.campfireLight);
+  }
+
+  buildTumbleweeds() {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x9c7b49, wireframe: true, roughness: 0.95 });
+    for (let i = 0; i < 6; i++) {
+      const tw = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), mat);
+      tw.userData = {
+        x: -60 + i * 24,
+        z: 35 + (i % 3) * 18,
+        speed: 2.2 + (i % 3) * 0.7
+      };
+      this.group.add(tw);
+      this.tumbleweeds.push(tw);
+    }
+  }
+
+  update(dt, time) {
+    this.flameMeshes.forEach((f, idx) => {
+      const s = 0.88 + Math.sin(time * (12 + idx * 3) + idx) * 0.18;
+      f.scale.set(1, s, 1);
+      f.rotation.y = time * (2 + idx);
+    });
+    if (this.campfireLight) {
+      this.campfireLight.intensity = 2.8 + Math.sin(time * 15) * 0.55;
+    }
+
+    for (const tw of this.tumbleweeds) {
+      tw.userData.x += tw.userData.speed * dt;
+      if (tw.userData.x > 110) tw.userData.x = -110;
+      const gy = getTerrainHeight(tw.userData.x, tw.userData.z);
+      const bounce = Math.abs(Math.sin(time * 4.5 + tw.userData.x * 0.3)) * 0.35;
+      tw.position.set(tw.userData.x, gy + 0.55 + bounce, tw.userData.z);
+      tw.rotation.z -= tw.userData.speed * dt * 1.8;
+    }
+  }
+}
+
+// === MODELS: PROPS & TARGETS ===
+
+
+class PropsAndTargets {
+  constructor() {
+    this.group = new THREE.Group();
+    this.targets = [];
+    this.crates = [];
+    this.relics = [];
+    this.particles = [];
+
+    this.buildShootingGallery();
+    this.buildLassoCrates();
+    this.buildGoldRelics();
+  }
+
+  buildShootingGallery() {
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c381e, roughness: 0.85 });
+    const bottleMat = new THREE.MeshStandardMaterial({
+      color: 0x3b8c54,
+      roughness: 0.18,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.88
+    });
+    const bullseyeMat = new THREE.MeshStandardMaterial({
+      map: createBullseyeTexture(),
+      roughness: 0.6
+    });
+
+    const rx = 32;
+    const rz = -6;
+    const ry = getTerrainHeight(rx, rz);
+
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.15, 14), woodMat);
+    rail.position.set(rx, ry + 0.57, rz);
+    rail.castShadow = true;
+    this.group.add(rail);
+
+    for (let i = 0; i < 6; i++) {
+      const bz = rz - 5.5 + i * 2.2;
+      const by = getTerrainHeight(rx, bz) + 1.15;
+
+      const bottle = new THREE.Group();
+      bottle.position.set(rx, by, bz);
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.34, 10), bottleMat);
+      body.position.y = 0.17;
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.08, 0.16, 10), bottleMat);
+      neck.position.y = 0.41;
+      bottle.add(body, neck);
+
+      bottle.userData = {
+        type: 'bottle',
+        hitRadius: 0.55,
+        cooldown: 0,
+        points: 100
+      };
+      this.group.add(bottle);
+      this.targets.push(bottle);
+    }
+
+    for (let i = 0; i < 4; i++) {
+      const tx = rx + 5.5 + (i % 2) * 3.5;
+      const tz = rz - 4.8 + i * 3.2;
+      const ty = getTerrainHeight(tx, tz);
+
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.65, 8), woodMat);
+      post.position.set(tx, ty + 0.82, tz);
+      this.group.add(post);
+
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.12, 20), bullseyeMat);
+      disc.rotation.z = Math.PI * 0.5;
+      disc.position.set(tx - 0.1, ty + 1.75, tz);
+      disc.castShadow = true;
+
+      disc.userData = {
+        type: 'bullseye',
+        hitRadius: 0.82,
+        spinVel: 0,
+        points: 150
+      };
+      this.group.add(disc);
+      this.targets.push(disc);
+    }
+  }
+
+  buildLassoCrates() {
+    const crateMat = new THREE.MeshStandardMaterial({ color: 0x8f5b32, roughness: 0.82 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0x2c2520, metalness: 0.6, roughness: 0.5 });
+
+    const crateCoords = [
+      [-6, 14],
+      [14, 18],
+      [-28, -22],
+      [34, 24]
+    ];
+
+    for (const [cx, cz] of crateCoords) {
+      const cy = getTerrainHeight(cx, cz);
+      const crate = new THREE.Group();
+      crate.position.set(cx, cy + 0.45, cz);
+
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), crateMat);
+      box.castShadow = true;
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.14, 0.94), bandMat);
+      crate.add(box, strap);
+
+      crate.userData = {
+        vx: 0,
+        vz: 0,
+        collected: false
+      };
+      this.group.add(crate);
+      this.crates.push(crate);
+    }
+  }
+
+  buildGoldRelics() {
+    const relicLocations = [
+      { name: 'Mesa Overlook Chest', x: -64, z: -64 },
+      { name: 'Saloon Balcony Stash', x: -16, z: -9.5, yOffset: 3.75 },
+      { name: 'Old Water Tower Cache', x: 22, z: 16 },
+      { name: 'Dry Creek Nugget', x: 68, z: -18 },
+      { name: 'Ponderosa Ridge Relic', x: -42, z: -78 },
+      { name: 'Canyon South Arch', x: 12, z: 74 },
+      { name: 'Outfitter Rooftop Box', x: 16, z: -18.5 },
+      { name: 'Sunset Bluff Compass', x: 76, z: 54 }
+    ];
+
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xffc947,
+      emissive: 0xd48317,
+      emissiveIntensity: 0.65,
+      metalness: 0.85,
+      roughness: 0.22
+    });
+
+    for (const loc of relicLocations) {
+      const baseY = getTerrainHeight(loc.x, loc.z) + (loc.yOffset ?? 0.65);
+      const relic = new THREE.Group();
+      relic.position.set(loc.x, baseY, loc.z);
+
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), goldMat);
+      gem.castShadow = true;
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.62, 0.035, 8, 24),
+        goldMat
+      );
+      relic.add(gem, halo);
+
+      relic.userData = {
+        name: loc.name,
+        baseY,
+        collected: false
+      };
+
+      this.group.add(relic);
+      this.relics.push(relic);
+    }
+  }
+
+  spawnShatter(pos, color = 0x45a362) {
+    const mat = new THREE.MeshBasicMaterial({ color });
+    for (let i = 0; i < 12; i++) {
+      const shard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), mat);
+      shard.position.copy(pos);
+      shard.userData = {
+        vel: new THREE.Vector3(
+          (Math.random() - 0.5) * 5,
+          2 + Math.random() * 4,
+          (Math.random() - 0.5) * 5
+        ),
+        life: 0.7
+      };
+      this.group.add(shard);
+      this.particles.push(shard);
+    }
+  }
+
+  update(dt, time) {
+    for (const t of this.targets) {
+      if (t.userData.type === 'bottle' && !t.visible) {
+        t.userData.cooldown -= dt;
+        if (t.userData.cooldown <= 0) {
+          t.visible = true;
+        }
+      } else if (t.userData.type === 'bullseye' && t.userData.spinVel > 0.01) {
+        t.rotation.y += t.userData.spinVel * dt;
+        t.userData.spinVel *= Math.exp(-3.5 * dt);
+      }
+    }
+
+    for (const c of this.crates) {
+      if (c.userData.collected) continue;
+      c.position.x += c.userData.vx * dt;
+      c.position.z += c.userData.vz * dt;
+      c.userData.vx *= Math.exp(-4.5 * dt);
+      c.userData.vz *= Math.exp(-4.5 * dt);
+      c.position.y = getTerrainHeight(c.position.x, c.position.z) + 0.45;
+    }
+
+    for (const r of this.relics) {
+      if (r.userData.collected) continue;
+      r.position.y = r.userData.baseY + Math.sin(time * 2.6 + r.position.x) * 0.16;
+      r.rotation.y = time * 1.6;
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.userData.life -= dt;
+      p.userData.vel.y -= 12 * dt;
+      p.position.addScaledVector(p.userData.vel, dt);
+      if (p.userData.life <= 0) {
+        this.group.remove(p);
+        this.particles.splice(i, 1);
+      }
+    }
+  }
+}
+
+// === WORLD: TERRAIN ===
+
+
+class FrontierTerrain {
+  constructor() {
+    const size = 340;
+    const segments = 170;
+    const geo = new THREE.PlaneGeometry(size, size, segments, segments);
+    geo.rotateX(-Math.PI * 0.5);
+
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+
+    const colTrail = new THREE.Color(0x9e7b52);
+    const colRedEarth = new THREE.Color(0x9e5333);
+    const colSageGrass = new THREE.Color(0x6e733e);
+    const colCreekBed = new THREE.Color(0x5d574f);
+    const tmp = new THREE.Color();
+
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const y = getTerrainHeight(x, z);
+      pos.setY(i, y);
+
+      const trail = getTrailFactor(x, z);
+      const patch = clamp(fbm(x * 0.05, z * 0.05, 2) * 0.5 + 0.5, 0, 1);
+
+      tmp.copy(colRedEarth).lerp(colSageGrass, patch * 0.72);
+      if (y < -0.9) {
+        tmp.lerp(colCreekBed, clamp((-y - 0.9) * 0.7, 0, 1));
+      }
+      tmp.lerp(colTrail, trail * 0.88);
+
+      colors[i * 3] = tmp.r;
+      colors[i * 3 + 1] = tmp.g;
+      colors[i * 3 + 2] = tmp.b;
+    }
+
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.94,
+      metalness: 0.02
+    });
+
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.receiveShadow = true;
+  }
+}
+
+// === WORLD: DAY/NIGHT CYCLE ===
+
+
+class DayNightCycle {
+  constructor(scene) {
+    this.scene = scene;
+    this.timeOfDay = 0.354;
+    this.daySpeed = 0.0045;
+
+    this.sunLight = new THREE.DirectionalLight(0xffe4b5, 2.3);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.camera.near = 10;
+    this.sunLight.shadow.camera.far = 220;
+    const d = 68;
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.bias = -0.0005;
+    scene.add(this.sunLight);
+    scene.add(this.sunLight.target);
+
+    this.hemiLight = new THREE.HemisphereLight(0x9ec5e8, 0x6e472b, 0.85);
+    scene.add(this.hemiLight);
+
+    this.sunDisc = new THREE.Mesh(
+      new THREE.SphereGeometry(5, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfff0c2 })
+    );
+    scene.add(this.sunDisc);
+
+    this.skyDay = new THREE.Color(0x7ab4db);
+    this.skyGolden = new THREE.Color(0xd96b38);
+    this.skyNight = new THREE.Color(0x0b1120);
+    this.currentSky = new THREE.Color();
+  }
+
+  advanceToNextPeriod() {
+    const presets = [0.354, 0.52, 0.76, 0.94];
+    for (const p of presets) {
+      if (this.timeOfDay < p - 0.03) {
+        this.timeOfDay = p;
+        return;
+      }
+    }
+    this.timeOfDay = presets[0];
+  }
+
+  getFormattedClock() {
+    const totalMinutes = Math.floor(this.timeOfDay * 24 * 60);
+    const hrs24 = Math.floor(totalMinutes / 60) % 24;
+    const mins = totalMinutes % 60;
+    const suffix = hrs24 >= 12 ? 'PM' : 'AM';
+    const hrs12 = hrs24 % 12 === 0 ? 12 : hrs24 % 12;
+    return `${String(hrs12).padStart(2, '0')}:${String(mins).padStart(2, '0')} ${suffix}`;
+  }
+
+  update(dt, focusPos) {
+    this.timeOfDay = (this.timeOfDay + dt * this.daySpeed) % 1.0;
+
+    const sunAngle = (this.timeOfDay - 0.25) * Math.PI * 2;
+    const sunHeight = Math.sin(sunAngle);
+    const sunHoriz = Math.cos(sunAngle);
+
+    const sunOffset = new THREE.Vector3(sunHoriz * 95, sunHeight * 95, -35);
+    this.sunLight.position.copy(focusPos).add(sunOffset);
+    this.sunLight.target.position.copy(focusPos);
+    this.sunDisc.position.copy(focusPos).addScaledVector(sunOffset, 2.2);
+
+    const dayFactor = clamp(smoothstep(-0.1, 0.35, sunHeight), 0, 1);
+    const goldenFactor = clamp(1 - Math.abs(sunHeight) * 3.8, 0, 1);
+    this.nightFactor = 1 - dayFactor;
+
+    this.currentSky.copy(this.skyNight).lerp(this.skyDay, dayFactor);
+    this.currentSky.lerp(this.skyGolden, goldenFactor * 0.78);
+
+    this.scene.background = this.currentSky;
+    this.scene.fog.color.copy(this.currentSky);
+
+    this.sunLight.intensity = 0.25 + dayFactor * 2.25;
+    this.sunLight.color.setHex(0xffe7bd).lerp(new THREE.Color(0xff7d3b), goldenFactor * 0.7);
+    this.hemiLight.intensity = 0.32 + dayFactor * 0.65;
+  }
+}
+
+// === SYSTEMS: CAMERA RIG ===
+
+
+class CameraRig {
+  constructor(camera, domElement) {
+    this.camera = camera;
+    this.yaw = Math.PI; // Facing into town (-Z) at spawn
+    this.pitch = 0.22;
+    this.currentPos = new THREE.Vector3(0, 5, 18);
+    this.currentLook = new THREE.Vector3(0, 2, 0);
+
+    this.keys = {};
+    this.isDragging = false;
+    this.dragMoved = false;
+    this.lastPointerX = 0;
+    this.lastPointerY = 0;
+
+    window.addEventListener('keydown', (e) => {
+      this.keys[e.code] = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      this.keys[e.code] = false;
+    });
+
+    // 1. Standard Pointer Lock look (Desktop / Mac browsers when locked)
+    domElement.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement === domElement) {
+        this.yaw -= e.movementX * 0.0022;
+        this.pitch = clamp(this.pitch + e.movementY * 0.0018, -0.35, 1.05);
+      }
+    });
+
+    // 2. Magic Trackpad / Touch Drag look (Works natively in iPadOS & macOS Safari without pointer lock)
+    domElement.addEventListener('pointerdown', (e) => {
+      if (e.button === 0) {
+        this.isDragging = true;
+        this.dragMoved = false;
+        this.lastPointerX = e.clientX;
+        this.lastPointerY = e.clientY;
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!this.isDragging || document.pointerLockElement === domElement) return;
+      const dx = e.clientX - this.lastPointerX;
+      const dy = e.clientY - this.lastPointerY;
+      if (Math.hypot(dx, dy) > 4) {
+        this.dragMoved = true;
+      }
+      this.yaw -= dx * 0.0042;
+      this.pitch = clamp(this.pitch + dy * 0.0034, -0.35, 1.05);
+      this.lastPointerX = e.clientX;
+      this.lastPointerY = e.clientY;
+    });
+
+    window.addEventListener('pointerup', () => {
+      this.isDragging = false;
+    });
+
+    // 3. Magic Trackpad two-finger scroll/pan camera orbit
+    domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      this.yaw -= e.deltaX * 0.0032;
+      this.pitch = clamp(this.pitch + e.deltaY * 0.0022, -0.35, 1.05);
+    }, { passive: false });
+  }
+
+  update(dt, targetPos, state) {
+    // 4. Magic Keyboard Arrow Keys camera look (no trackpad needed!)
+    const lookSpeed = state.aiming ? 1.45 : 2.25;
+    if (this.keys['ArrowLeft']) this.yaw += lookSpeed * dt;
+    if (this.keys['ArrowRight']) this.yaw -= lookSpeed * dt;
+    if (this.keys['ArrowUp']) this.pitch = clamp(this.pitch - lookSpeed * 0.65 * dt, -0.35, 1.05);
+    if (this.keys['ArrowDown']) this.pitch = clamp(this.pitch + lookSpeed * 0.65 * dt, -0.35, 1.05);
+
+    const targetFov = state.aiming ? (state.deadEye ? 42 : 48) : (state.speed > 10.5 ? 64 : 56);
+    this.camera.fov = damp(this.camera.fov, targetFov, 9, dt);
+    this.camera.updateProjectionMatrix();
+
+    const dist = state.aiming ? 2.4 : (state.mounted ? 5.6 : 4.4);
+    const heightOffset = state.mounted ? 2.25 : 1.65;
+    const shoulderOffset = state.aiming ? 0.72 : 0.35;
+
+    const rightX = Math.cos(this.yaw);
+    const rightZ = -Math.sin(this.yaw);
+
+    const desiredX = targetPos.x + Math.sin(this.yaw) * Math.cos(this.pitch) * dist + rightX * shoulderOffset;
+    const desiredZ = targetPos.z + Math.cos(this.yaw) * Math.cos(this.pitch) * dist + rightZ * shoulderOffset;
+    const desiredY = targetPos.y + heightOffset + Math.sin(this.pitch) * dist;
+
+    const groundFloor = getTerrainHeight(desiredX, desiredZ) + 0.55;
+    const safeY = Math.max(desiredY, groundFloor);
+
+    this.currentPos.x = damp(this.currentPos.x, desiredX, 14, dt);
+    this.currentPos.y = damp(this.currentPos.y, safeY, 14, dt);
+    this.currentPos.z = damp(this.currentPos.z, desiredZ, 14, dt);
+
+    const lookAhead = state.aiming ? 12 : 1.5;
+    const lookTarget = new THREE.Vector3(
+      targetPos.x - Math.sin(this.yaw) * lookAhead + rightX * (state.aiming ? 0.45 : 0),
+      targetPos.y + heightOffset - Math.sin(this.pitch) * (state.aiming ? lookAhead * 0.7 : 0),
+      targetPos.z - Math.cos(this.yaw) * lookAhead + rightZ * (state.aiming ? 0.45 : 0)
+    );
+
+    this.currentLook.lerp(lookTarget, 1 - Math.exp(-18 * dt));
+    this.camera.position.copy(this.currentPos);
+    this.camera.lookAt(this.currentLook);
+  }
+}
+
+// === SYSTEMS: PLAYER CONTROLLER ===
+
+
+class PlayerController {
+  constructor(scene, cowboy, horse, town, nature, props, audio, hud, cameraRig) {
+    this.scene = scene;
+    this.cowboy = cowboy;
+    this.horse = horse;
+    this.town = town;
+    this.nature = nature;
+    this.props = props;
+    this.audio = audio;
+    this.hud = hud;
+    this.cameraRig = cameraRig;
+
+    this.pos = new THREE.Vector3(0, getTerrainHeight(0, 10), 10);
+    this.velY = 0;
+    this.grounded = true;
+    this.facingYaw = Math.PI;
+    this.speed = 0;
+
+    this.horsePos = new THREE.Vector3(-6.5, getTerrainHeight(-6.5, 4), 4);
+    this.horseYaw = Math.PI * 0.85;
+    this.horse.root.position.copy(this.horsePos);
+    this.horse.root.rotation.y = this.horseYaw;
+
+    this.mounted = false;
+    this.aiming = false;
+    this.deadEye = false;
+    this.tool = 'repeater'; // 'repeater' | 'lasso'
+    this.hasLantern = false;
+
+    this.stamina = 100;
+    this.deadEyeMeter = 100;
+    this.horseStamina = 100;
+
+    this.score = 0;
+    this.relicsFound = 0;
+    this.stepTimer = 0;
+
+    const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xffe49e, transparent: true, opacity: 0.85 });
+    this.actionLine = new THREE.Line(lineGeo, lineMat);
+    this.actionLine.visible = false;
+    this.actionLineTimer = 0;
+    this.scene.add(this.actionLine);
+
+    this.keys = {};
+    this.bindInputs();
+  }
+
+  isPaused() {
+    const overlay = document.getElementById('title-overlay');
+    return overlay && !overlay.classList.contains('hidden');
+  }
+
+  bindInputs() {
+    window.addEventListener('keydown', (e) => {
+      // Prevent Safari page scroll on Arrow keys & Space
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+
+      this.keys[e.code] = true;
+      if (this.isPaused()) return;
+
+      if (e.code === 'KeyE') {
+        this.handleInteract();
+      } else if (e.code === 'KeyF') {
+        this.toggleDeadEye();
+      } else if (e.code === 'KeyC') {
+        // Magic Keyboard friendly Aim Toggle (no two-finger trackpad hold needed)
+        this.aiming = !this.aiming;
+        this.hud.setReticle(this.aiming, this.deadEye);
+      } else if (e.code === 'Enter') {
+        // Magic Keyboard Return/Enter to fire repeater or toss lasso
+        this.useActiveTool();
+      } else if (e.code === 'Digit1') {
+        this.setActiveTool('repeater');
+      } else if (e.code === 'Digit2') {
+        this.setActiveTool('lasso');
+      } else if (e.code === 'KeyQ') {
+        this.setActiveTool(this.tool === 'repeater' ? 'lasso' : 'repeater');
+      } else if (e.code === 'KeyG' || e.code === 'KeyH') {
+        this.hasLantern = !this.hasLantern;
+        this.cowboy.setLantern(this.hasLantern);
+        this.hud.showToast('LANTERN', this.hasLantern ? 'Oil lantern lit' : 'Oil lantern stowed');
+      } else if (e.code === 'KeyR') {
+        if (this.pos.distanceTo(this.nature.campfirePos) < 4.5) {
+          this.restAtCampfire();
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys[e.code] = false;
+    });
+
+    // Trackpad / Mouse support (works both with and without Pointer Lock on iPadOS & macOS)
+    const canvasWrap = document.getElementById('game-container');
+    canvasWrap.addEventListener('pointerup', (e) => {
+      if (this.isPaused()) return;
+      if (e.button === 2) {
+        this.aiming = !this.aiming;
+        this.hud.setReticle(this.aiming, this.deadEye);
+      } else if (e.button === 0 && !this.cameraRig.dragMoved) {
+        this.useActiveTool();
+      }
+    });
+
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  setActiveTool(toolName) {
+    this.tool = toolName;
+    this.cowboy.setTool(toolName);
+    this.hud.setTool(toolName === 'repeater' ? 'Repeater' : 'Lasso');
+  }
+
+  toggleDeadEye() {
+    if (!this.deadEye && this.deadEyeMeter < 18) {
+      this.hud.showToast('DEAD-EYE LOW', 'Hit targets or rest at camp to recharge');
+      return;
+    }
+    this.deadEye = !this.deadEye;
+    this.audio.playDeadEyeToggle(this.deadEye);
+    this.hud.setDeadEyeVisual(this.deadEye);
+    this.hud.setReticle(this.aiming, this.deadEye);
+  }
+
+  restAtCampfire() {
+    this.stamina = 100;
+    this.deadEyeMeter = 100;
+    this.horseStamina = 100;
+    this.dayNight.advanceToNextPeriod();
+    this.hud.showToast('CAMPFIRE REST', `Cores restored • Time advanced to ${this.dayNight.getFormattedClock()}`);
+  }
+
+  handleInteract() {
+    if (this.mounted) {
+      this.mounted = false;
+      this.scene.add(this.cowboy.root);
+      this.pos.set(
+        this.horsePos.x - Math.cos(this.horseYaw) * 1.15,
+        getTerrainHeight(this.horsePos.x, this.horsePos.z),
+        this.horsePos.z + Math.sin(this.horseYaw) * 1.15
+      );
+      this.cowboy.root.position.copy(this.pos);
+      this.hud.setHorseCoreVisible(false);
+      return;
+    }
+
+    if (this.pos.distanceTo(this.horsePos) < 3.0) {
+      this.mounted = true;
+      this.horse.riderAnchor.add(this.cowboy.root);
+      this.cowboy.root.position.set(0, -0.68, -0.04);
+      this.cowboy.root.rotation.set(0, 0, 0);
+      this.hud.setHorseCoreVisible(true);
+      this.hud.showToast('QUARTER HORSE', 'Hold SHIFT to gallop across Red Canyon');
+    } else if (this.pos.distanceTo(this.nature.campfirePos) < 4.5) {
+      this.restAtCampfire();
+    }
+  }
+
+  useActiveTool() {
+    const cam = this.cameraRig.camera;
+    if (!cam) return;
+
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), cam);
+
+    const origin = this.pos.clone().add(new THREE.Vector3(0, this.mounted ? 2.1 : 1.55, 0));
+
+    if (this.tool === 'repeater') {
+      this.audio.playPopShot(this.deadEye);
+      const maxRange = 95;
+      const endPoint = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, maxRange);
+
+      let bestHit = null;
+      let bestDist = maxRange;
+
+      for (const target of this.props.targets) {
+        if (!target.visible) continue;
+        const targetPos = new THREE.Vector3();
+        target.getWorldPosition(targetPos);
+        const distToRay = raycaster.ray.distanceToPoint(targetPos);
+        const along = raycaster.ray.origin.distanceTo(targetPos);
+
+        const radiusBonus = this.deadEye ? 1.5 : 1.1;
+        if (distToRay <= target.userData.hitRadius * radiusBonus && along < bestDist) {
+          bestDist = along;
+          bestHit = target;
+        }
+      }
+
+      if (bestHit) {
+        bestHit.getWorldPosition(endPoint);
+        this.audio.playTargetHit();
+        this.score += bestHit.userData.points;
+        this.deadEyeMeter = clamp(this.deadEyeMeter + 16, 0, 100);
+        this.hud.updateScore(this.score);
+
+        if (bestHit.userData.type === 'bottle') {
+          bestHit.visible = false;
+          bestHit.userData.cooldown = 6.0;
+          this.props.spawnShatter(endPoint, 0x45a362);
+          this.hud.showToast('SHARPSHOOTER +100', 'Glass bottle shattered!');
+        } else {
+          bestHit.userData.spinVel = 18;
+          this.props.spawnShatter(endPoint, 0xf2b838);
+          this.hud.showToast('BULLSEYE +150', 'Dead-Eye core recharged!');
+        }
+      }
+
+      this.showLine(origin, endPoint, this.deadEye ? 0xffae34 : 0xfff0c2);
+    } else {
+      this.audio.playLassoThrow();
+      const maxLasso = 22;
+      const endPoint = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, maxLasso);
+
+      for (const crate of this.props.crates) {
+        if (crate.userData.collected) continue;
+        const distToRay = raycaster.ray.distanceToPoint(crate.position);
+        const distPlayer = this.pos.distanceTo(crate.position);
+        if (distToRay < 1.45 && distPlayer < maxLasso) {
+          endPoint.copy(crate.position);
+          const pullDir = this.pos.clone().sub(crate.position).setY(0).normalize();
+          crate.userData.vx = pullDir.x * 13;
+          crate.userData.vz = pullDir.z * 13;
+          this.audio.playTargetHit();
+          this.score += 125;
+          this.hud.updateScore(this.score);
+          this.hud.showToast('LASSO WRANGLED +125', 'Supply crate yanked across the dirt!');
+          break;
+        }
+      }
+
+      this.showLine(origin, endPoint, 0xd9b37c);
+    }
+  }
+
+  showLine(a, b, hex) {
+    this.actionLine.geometry.setFromPoints([a, b]);
+    this.actionLine.material.color.setHex(hex);
+    this.actionLine.visible = true;
+    this.actionLineTimer = 0.11;
+  }
+
+  resolveBuildingCollisions(pos, radius = 0.55) {
+    for (const c of this.town.colliders) {
+      const dx = pos.x - c.x;
+      const dz = pos.z - c.z;
+      const ox = c.hw + radius - Math.abs(dx);
+      const oz = c.hd + radius - Math.abs(dz);
+      if (ox > 0 && oz > 0) {
+        if (ox < oz) {
+          pos.x += dx >= 0 ? ox : -ox;
+        } else {
+          pos.z += dz >= 0 ? oz : -oz;
+        }
+      }
+    }
+    pos.x = clamp(pos.x, -125, 125);
+    pos.z = clamp(pos.z, -125, 125);
+  }
+
+  update(rawDt, worldDt, time) {
+    if (this.actionLineTimer > 0) {
+      this.actionLineTimer -= rawDt;
+      if (this.actionLineTimer <= 0) this.actionLine.visible = false;
+    }
+
+    if (this.deadEye) {
+      this.deadEyeMeter -= rawDt * 14;
+      if (this.deadEyeMeter <= 0) {
+        this.deadEyeMeter = 0;
+        this.toggleDeadEye();
+      }
+    } else {
+      this.deadEyeMeter = clamp(this.deadEyeMeter + rawDt * 3.2, 0, 100);
+    }
+
+    // WASD exclusively moves the character/horse so Arrow keys can steer the camera on Magic Keyboard
+    let moveForward = 0;
+    let moveRight = 0;
+    if (this.keys['KeyW']) moveForward += 1;
+    if (this.keys['KeyS']) moveForward -= 1;
+    if (this.keys['KeyD']) moveRight += 1;
+    if (this.keys['KeyA']) moveRight -= 1;
+
+    const hasInput = moveForward !== 0 || moveRight !== 0;
+    const sprinting = Boolean(this.keys['ShiftLeft'] || this.keys['ShiftRight']);
+
+    const forwardVec = new THREE.Vector3(-Math.sin(this.cameraRig.yaw), 0, -Math.cos(this.cameraRig.yaw));
+    const rightVec = new THREE.Vector3(Math.cos(this.cameraRig.yaw), 0, -Math.sin(this.cameraRig.yaw));
+    const moveDir = new THREE.Vector3()
+      .addScaledVector(forwardVec, moveForward)
+      .addScaledVector(rightVec, moveRight);
+
+    if (moveDir.lengthSq() > 0.001) moveDir.normalize();
+
+    if (this.mounted) {
+      const canGallop = sprinting && this.horseStamina > 4 && hasInput;
+      const topSpeed = canGallop ? 15.5 : 8.5;
+      this.speed = hasInput ? topSpeed : 0;
+
+      if (canGallop) {
+        this.horseStamina = clamp(this.horseStamina - rawDt * 18, 0, 100);
+      } else {
+        this.horseStamina = clamp(this.horseStamina + rawDt * 14, 0, 100);
+      }
+
+      if (hasInput) {
+        const desiredYaw = Math.atan2(moveDir.x, moveDir.z);
+        let diff = desiredYaw - this.horseYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        this.horseYaw += diff * Math.min(1, rawDt * 7.5);
+
+        this.horsePos.x += Math.sin(this.horseYaw) * this.speed * rawDt;
+        this.horsePos.z += Math.cos(this.horseYaw) * this.speed * rawDt;
+        this.resolveBuildingCollisions(this.horsePos, 0.9);
+      }
+
+      if (this.keys['Space'] && this.grounded) {
+        this.velY = 7.4;
+        this.grounded = false;
+      }
+
+      const groundY = getTerrainHeight(this.horsePos.x, this.horsePos.z);
+      this.velY -= 19.5 * rawDt;
+      this.horsePos.y += this.velY * rawDt;
+      if (this.horsePos.y <= groundY) {
+        this.horsePos.y = groundY;
+        this.velY = 0;
+        this.grounded = true;
+      }
+
+      this.horse.root.position.copy(this.horsePos);
+      this.horse.root.rotation.y = this.horseYaw;
+      this.pos.copy(this.horsePos);
+      this.facingYaw = this.horseYaw;
+
+      if (hasInput && this.grounded) {
+        this.stepTimer += rawDt * (canGallop ? 13.5 : 8.5);
+        if (this.stepTimer >= Math.PI) {
+          this.stepTimer = 0;
+          this.audio.playStep(true, canGallop);
+        }
+      }
+    } else {
+      const canSprint = sprinting && this.stamina > 4 && hasInput && !this.aiming;
+      const topSpeed = this.aiming ? 3.2 : (canSprint ? 8.2 : 4.8);
+      this.speed = hasInput ? topSpeed : 0;
+
+      if (canSprint) {
+        this.stamina = clamp(this.stamina - rawDt * 22, 0, 100);
+      } else {
+        this.stamina = clamp(this.stamina + rawDt * 16, 0, 100);
+      }
+
+      if (hasInput) {
+        this.pos.addScaledVector(moveDir, this.speed * rawDt);
+        this.resolveBuildingCollisions(this.pos, 0.52);
+        const desiredYaw = this.aiming ? this.cameraRig.yaw + Math.PI : Math.atan2(moveDir.x, moveDir.z);
+        this.facingYaw = desiredYaw;
+      } else if (this.aiming) {
+        this.facingYaw = this.cameraRig.yaw + Math.PI;
+      }
+
+      if (this.keys['Space'] && this.grounded) {
+        this.velY = 6.8;
+        this.grounded = false;
+      }
+
+      const groundY = getTerrainHeight(this.pos.x, this.pos.z);
+      this.velY -= 19.5 * rawDt;
+      this.pos.y += this.velY * rawDt;
+      if (this.pos.y <= groundY) {
+        this.pos.y = groundY;
+        this.velY = 0;
+        this.grounded = true;
+      }
+
+      this.cowboy.root.position.copy(this.pos);
+      this.cowboy.root.rotation.y = this.facingYaw;
+
+      if (hasInput && this.grounded) {
+        this.stepTimer += rawDt * (canSprint ? 11.5 : 7.5);
+        if (this.stepTimer >= Math.PI) {
+          this.stepTimer = 0;
+          this.audio.playStep(false, false);
+        }
+      }
+    }
+
+    this.cowboy.updateAnimation(rawDt, time, {
+      speed: this.speed,
+      mounted: this.mounted,
+      aiming: this.aiming,
+      tool: this.tool,
+      hasLantern: this.hasLantern
+    });
+    this.horse.updateAnimation(worldDt, time, this.mounted ? this.speed : 0);
+
+    for (const relic of this.props.relics) {
+      if (relic.userData.collected) continue;
+      if (this.pos.distanceTo(relic.position) < 2.2) {
+        relic.userData.collected = true;
+        relic.visible = false;
+        this.relicsFound += 1;
+        this.score += 250;
+        this.audio.playRelicChime();
+        this.hud.updateScore(this.score);
+        this.hud.updateRelics(this.relicsFound, this.props.relics.length);
+        this.hud.showToast('LOST RELIC FOUND (+250)', relic.userData.name);
+      }
+    }
+
+    if (!this.mounted && this.pos.distanceTo(this.horsePos) < 3.0) {
+      this.hud.setContextPrompt('E', 'Mount Quarter Horse');
+    } else if (this.pos.distanceTo(this.nature.campfirePos) < 4.5) {
+      this.hud.setContextPrompt('R', 'Rest & Advance Time');
+    } else {
+      this.hud.setContextPrompt(null);
+    }
+
+    this.hud.updateCores(this.stamina, this.deadEyeMeter, this.horseStamina);
+    this.hud.drawMinimap(this.pos, this.cameraRig.yaw, this.horsePos, this.nature.campfirePos, this.props.relics);
+  }
+}
+
+// === SYSTEMS: HUD MANAGER ===
+
+class HUDManager {
+  constructor() {
+    this.elTime = document.getElementById('hud-time');
+    this.elScore = document.getElementById('hud-score');
+    this.elRelics = document.getElementById('hud-relics');
+    this.elTool = document.getElementById('hud-tool');
+
+    this.ringStamina = document.getElementById('ring-stamina');
+    this.ringDeadEye = document.getElementById('ring-deadeye');
+    this.ringHorse = document.getElementById('ring-horse');
+    this.horseCoreWrap = document.getElementById('horse-core-wrap');
+
+    this.promptPill = document.getElementById('context-prompt');
+    this.promptKey = this.promptPill.querySelector('.key-cap');
+    this.promptText = document.getElementById('context-prompt-text');
+
+    this.toastBanner = document.getElementById('toast-banner');
+    this.toastTitle = document.getElementById('toast-title');
+    this.toastSub = document.getElementById('toast-sub');
+    this.toastTimeout = null;
+
+    this.reticle = document.getElementById('reticle');
+    this.deadEyeVignette = document.getElementById('deadeye-vignette');
+
+    this.minimapCanvas = document.getElementById('minimap-canvas');
+    this.mmCtx = this.minimapCanvas.getContext('2d');
+  }
+
+  updateClock(clockStr) {
+    this.elTime.textContent = clockStr;
+  }
+
+  updateScore(score) {
+    this.elScore.textContent = String(score);
+  }
+
+  updateRelics(found, total) {
+    this.elRelics.textContent = `${found} / ${total}`;
+  }
+
+  setTool(label) {
+    this.elTool.textContent = label;
+  }
+
+  setHorseCoreVisible(visible) {
+    this.horseCoreWrap.classList.toggle('hidden', !visible);
+  }
+
+  setReticle(visible, deadEye) {
+    this.reticle.classList.toggle('hidden', !visible);
+    this.reticle.classList.toggle('deadeye', Boolean(deadEye));
+  }
+
+  setDeadEyeVisual(active) {
+    this.deadEyeVignette.classList.toggle('active', active);
+  }
+
+  setContextPrompt(key, text = '') {
+    if (!key) {
+      this.promptPill.classList.add('hidden');
+      return;
+    }
+    this.promptKey.textContent = key;
+    this.promptText.textContent = text;
+    this.promptPill.classList.remove('hidden');
+  }
+
+  showToast(title, subtitle) {
+    this.toastTitle.textContent = title;
+    this.toastSub.textContent = subtitle;
+    this.toastBanner.classList.remove('hidden');
+    clearTimeout(this.toastTimeout);
+    this.toastTimeout = setTimeout(() => {
+      this.toastBanner.classList.add('hidden');
+    }, 3200);
+  }
+
+  updateCores(stamina, deadEye, horse) {
+    const circ = 113.1;
+    this.ringStamina.style.strokeDashoffset = String(circ * (1 - stamina / 100));
+    this.ringDeadEye.style.strokeDashoffset = String(circ * (1 - deadEye / 100));
+    this.ringHorse.style.strokeDashoffset = String(circ * (1 - horse / 100));
+  }
+
+  drawMinimap(playerPos, cameraYaw, horsePos, campPos, relics) {
+    const ctx = this.mmCtx;
+    const w = 170;
+    const h = 170;
+    const cx = w / 2;
+    const cy = h / 2;
+    const scale = 1.05;
+
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.fillStyle = '#241a12';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(cameraYaw);
+
+    ctx.fillStyle = 'rgba(186, 148, 102, 0.22)';
+    ctx.fillRect((-26 - playerPos.x) * scale, (-22 - playerPos.z) * scale, 52 * scale, 44 * scale);
+
+    ctx.fillStyle = '#e06448';
+    ctx.beginPath();
+    ctx.arc((32 - playerPos.x) * scale, (-6 - playerPos.z) * scale, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ff9a2e';
+    ctx.beginPath();
+    ctx.arc((campPos.x - playerPos.x) * scale, (campPos.z - playerPos.z) * scale, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#7bd482';
+    ctx.beginPath();
+    ctx.arc((horsePos.x - playerPos.x) * scale, (horsePos.z - playerPos.z) * scale, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffd24c';
+    for (const r of relics) {
+      if (r.userData.collected) continue;
+      ctx.beginPath();
+      ctx.arc((r.position.x - playerPos.x) * scale, (r.position.z - playerPos.z) * scale, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    ctx.fillStyle = '#fff6e0';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 6);
+    ctx.lineTo(cx - 4.5, cy + 5);
+    ctx.lineTo(cx + 4.5, cy + 5);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+// === MAIN ENTRY ===
+
+
+class RedCanyonGame {
+  constructor() {
+    this.container = document.getElementById('game-container');
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0x7ab4db, 0.0052);
+
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 450);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.container.appendChild(this.renderer.domElement);
+
+    this.hud = new HUDManager();
+    this.audio = new SoundEngine();
+
+    this.terrain = new FrontierTerrain();
+    this.scene.add(this.terrain.mesh);
+
+    this.dayNight = new DayNightCycle(this.scene);
+
+    this.town = new FrontierTown();
+    this.scene.add(this.town.group);
+
+    this.nature = new NatureWorld();
+    this.scene.add(this.nature.group);
+
+    this.props = new PropsAndTargets();
+    this.scene.add(this.props.group);
+
+    this.cowboy = new CowboyModel();
+    this.scene.add(this.cowboy.root);
+
+    this.horse = new HorseModel();
+    this.scene.add(this.horse.root);
+
+    // Bind CameraRig to #game-container so trackpad drag & pointer lock both work seamlessly
+    this.cameraRig = new CameraRig(this.camera, this.container);
+    this.player = new PlayerController(
+      this.scene,
+      this.cowboy,
+      this.horse,
+      this.town,
+      this.nature,
+      this.props,
+      this.audio,
+      this.hud,
+      this.cameraRig
+    );
+    this.player.dayNight = this.dayNight;
+
+    this.clock = new THREE.Clock();
+    this.elapsed = 0;
+
+    this.bindUI();
+    window.addEventListener('resize', () => this.onResize());
+    this.animate();
+  }
+
+  bindUI() {
+    const startBtn = document.getElementById('start-btn');
+    const titleOverlay = document.getElementById('title-overlay');
+
+    const resumeGame = () => {
+      titleOverlay.classList.add('hidden');
+      try {
+        this.audio.init();
+      } catch (_) {}
+      // Gracefully request pointer lock if supported (Mac/PC), while iPadOS Safari continues via trackpad drag/arrows
+      try {
+        if (this.container.requestPointerLock) {
+          const promise = this.container.requestPointerLock();
+          if (promise && promise.catch) promise.catch(() => {});
+        }
+      } catch (_) {}
+    };
+
+    startBtn.addEventListener('click', () => {
+      const firstLaunch = startBtn.textContent.includes('ENTER');
+      resumeGame();
+      startBtn.textContent = 'RESUME FRONTIER';
+      if (firstLaunch) {
+        this.hud.showToast('WELCOME TO DUSTY SPUR', 'Press E near your horse to mount up!');
+      }
+    });
+
+    // Magic Keyboard friendly Pause/Controls toggle [P] (works even on iPad Magic Keyboards without an Esc key)
+    window.addEventListener('keydown', (e) => {
+      if (!titleOverlay.classList.contains('hidden') && (e.code === 'Enter' || e.code === 'Space')) {
+        e.preventDefault();
+        startBtn.click();
+        return;
+      }
+      if (e.code === 'KeyP') {
+        if (titleOverlay.classList.contains('hidden')) {
+          titleOverlay.classList.remove('hidden');
+          if (document.pointerLockElement) {
+            document.exitPointerLock?.();
+          }
+        } else {
+          resumeGame();
+        }
+      }
+    });
+  }
+
+  onResize() {
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  animate() {
+    requestAnimationFrame(() => this.animate());
+
+    const rawDt = Math.min(this.clock.getDelta(), 0.05);
+    if (this.player.isPaused()) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
+    const timeScale = this.player.deadEye ? 0.32 : 1.0;
+    const worldDt = rawDt * timeScale;
+    this.elapsed += worldDt;
+
+    this.dayNight.update(worldDt, this.player.pos);
+    this.hud.updateClock(this.dayNight.getFormattedClock());
+
+    this.player.update(rawDt, worldDt, this.elapsed);
+    this.cameraRig.update(rawDt, this.player.pos, {
+      mounted: this.player.mounted,
+      aiming: this.player.aiming,
+      deadEye: this.player.deadEye,
+      speed: this.player.speed
+    });
+
+    this.town.update(worldDt, this.dayNight.nightFactor);
+    this.nature.update(worldDt, this.elapsed);
+    this.props.update(worldDt, this.elapsed);
+
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+const startFrontier = () => {
+  try {
+    new RedCanyonGame();
+  } catch (err) {
+    console.error('RedCanyonGame init failed:', err);
+    startBtn.textContent = 'START ERROR';
+    loadStatus.textContent = `Init error: ${err.message}`;
+  }
+};
+
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', startFrontier, { once: true });
+} else {
+  startFrontier();
+}
+  </script>
+</body>
+</html>
